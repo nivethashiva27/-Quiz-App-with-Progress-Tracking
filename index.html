@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Quiz App with Progress & Leaderboard</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .quiz-box {
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.13);
+      width: 370px;
+      padding: 32px 28px 20px;
+      text-align: center;
+    }
+    .progress {
+      margin-bottom: 18px;
+      height: 7px;
+      background: #dedede;
+      border-radius: 7px;
+      overflow: hidden;
+      box-shadow: 0 0 4px #eee inset;
+    }
+    .progress-bar {
+      height: 100%;
+      background: #6dd5ed;
+      width: 0%;
+    }
+    .question {
+      font-size: 1.15em;
+      margin-bottom: 17px;
+      font-weight: 500;
+    }
+    .options {
+      margin-bottom: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .option {
+      padding: 11px;
+      background: #f6f7fa;
+      border: 2px solid #ddd;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 1em;
+      transition: 0.25s;
+    }
+    .option.selected, .option:hover {
+      color: #fff;
+      background: #667eea;
+      border-color: #667eea;
+    }
+    button, .reset {
+      background: #667eea;
+      color: #fff;
+      border: none;
+      padding: 10px 22px;
+      font-size: 1em;
+      border-radius: 7px;
+      cursor: pointer;
+      margin-top: 12px;
+      margin-bottom: 8px;
+      transition: background 0.2s;
+    }
+    .reset { background: #d1495b; }
+    .reset:hover { background: #a61c2b; }
+    .next-btn:disabled { background: #ccc; cursor: default; }
+    .results, .leaderboard-section { display:none; }
+    .leaderboard-section {
+      margin-top: 18px;
+      text-align: left;
+    }
+    .leaderboard-list {
+      padding-left: 0;
+      list-style: none;
+      margin-top: 10px;
+    }
+    .leaderboard-list li {
+      margin-bottom: 3px;
+      background: #f6f7fa;
+      border-radius: 5px;
+      padding: 5px 7px;
+    }
+  </style>
+</head>
+<body>
+  <div class="quiz-box">
+    <h2>Quiz Time!</h2>
+
+    <div class="progress"><div class="progress-bar"></div></div>
+    <div class="question"></div>
+    <div class="options"></div>
+    <button class="next-btn" disabled>Next</button>
+
+    <div class="results">
+      <h3>Your Score: <span id="final-score"></span> / <span id="total-qs"></span></h3>
+      <input type="text" id="user-name" placeholder="Enter Name for Leaderboard" style="padding:7px;width:80%;border-radius:6px;border:1px solid #ddd;">
+      <button class="save-score-btn">Save Score</button>
+    </div>
+
+    <div class="leaderboard-section">
+      <h4>Leaderboard</h4>
+      <ul class="leaderboard-list"></ul>
+    </div>
+    <button class="reset">Reset All</button>
+  </div>
+
+  <script>
+    const quizData = [
+      { question: "What is the capital of India?", options: ["Delhi", "London", "Paris", "Rome"], answer: "Delhi" },
+      { question: "HTML stands for?", options: ["Home Tool Markup Language", "Hyperlinks and Text Markup", "Hyper Text Markup Language", "Hyperlinking Text Marking Language"], answer: "Hyper Text Markup Language" },
+      { question: "Which tag is used for JavaScript?", options: ["<js>", "<script>", "<javascript>", "<code>"], answer: "<script>" },
+      { question: "CSS property to change text color?", options: ["background-color", "font-style", "color", "font-color"], answer: "color" },
+      { question: "JavaScript array method to add element at end?", options: ["push()", "pop()", "shift()", "reverse()"], answer: "push()" }
+    ];
+
+    const questionEl = document.querySelector('.question');
+    const optionsEl = document.querySelector('.options');
+    const nextBtn = document.querySelector('.next-btn');
+    const progressBar = document.querySelector('.progress-bar');
+    const results = document.querySelector('.results');
+    const leaderboardSection = document.querySelector('.leaderboard-section');
+    const leaderboardList = document.querySelector('.leaderboard-list');
+    const saveScoreBtn = document.querySelector('.save-score-btn');
+    const resetBtn = document.querySelector('.reset');
+    const finalScore = document.getElementById('final-score');
+    const totalQs = document.getElementById('total-qs');
+    const userName = document.getElementById('user-name');
+
+    let current = 0;
+    let userAnswers = JSON.parse(sessionStorage.getItem('userAnswers')) || Array(quizData.length).fill(null);
+
+    function displayQuestion(idx) {
+      let q = quizData[idx];
+      questionEl.textContent = q.question;
+      optionsEl.innerHTML = "";
+      q.options.forEach((opt, i) => {
+        let btn = document.createElement('div');
+        btn.className = 'option';
+        btn.textContent = opt;
+        if (userAnswers[idx] === opt) btn.classList.add('selected');
+        btn.onclick = () => selectOption(idx, opt, btn);
+        optionsEl.appendChild(btn);
+      });
+      nextBtn.disabled = (userAnswers[idx] === null);
+      progressBar.style.width = ((idx+1)/quizData.length)*100 + "%";
+    }
+
+    function selectOption(qIdx, opt, btn) {
+      userAnswers[qIdx] = opt;
+      sessionStorage.setItem('userAnswers', JSON.stringify(userAnswers));
+      [...optionsEl.querySelectorAll('.option')].forEach(o => o.classList.remove('selected'));
+      btn.classList.add('selected');
+      nextBtn.disabled = false;
+    }
+
+    function showResults() {
+      let score = userAnswers.reduce((cnt, ans, idx) => ans===quizData[idx].answer ? cnt+1 : cnt, 0);
+      finalScore.textContent = score;
+      totalQs.textContent = quizData.length;
+      questionEl.style.display = optionsEl.style.display = nextBtn.style.display = 'none';
+      results.style.display = 'block';
+      leaderboardSection.style.display = 'block';
+    }
+
+    nextBtn.onclick = function() {
+      if (current<quizData.length-1) {
+        current++;
+        displayQuestion(current);
+      } else {
+        showResults();
+      }
+    };
+
+    saveScoreBtn.onclick = function() {
+      let name = userName.value.trim() || 'Anonymous';
+      let score = userAnswers.reduce((cnt, ans, idx) => ans===quizData[idx].answer ? cnt+1 : cnt, 0);
+      let leaderboard = JSON.parse(localStorage.getItem('quizLeaderboard')) || [];
+      leaderboard.push({ name, score, date: new Date().toLocaleString() });
+      leaderboard.sort((a,b)=>b.score-a.score); 
+      leaderboard = leaderboard.slice(0,8);
+      localStorage.setItem('quizLeaderboard', JSON.stringify(leaderboard));
+      showLeaderboard();
+      saveScoreBtn.disabled = true;
+    };
+
+    function showLeaderboard() {
+      let leaderboard = JSON.parse(localStorage.getItem('quizLeaderboard')) || [];
+      leaderboardList.innerHTML = "";
+      leaderboard.forEach((entry,i)=>{
+        leaderboardList.innerHTML += `<li>${i+1}. ${entry.name}: ${entry.score} / ${quizData.length} <small style="color:#999;">(${entry.date})</small></li>`;
+      });
+    }
+
+    function resetAll() {
+      sessionStorage.clear();
+      localStorage.removeItem('quizLeaderboard');
+      location.reload();
+    }
+
+    resetBtn.onclick = resetAll;
+
+    function init() {
+      if (userAnswers.every(ans=>ans!==null)) {
+        showResults();
+        showLeaderboard();
+        return;
+      }
+      questionEl.style.display = optionsEl.style.display = nextBtn.style.display = '';
+      results.style.display = leaderboardSection.style.display = 'none';
+      displayQuestion(current);
+      showLeaderboard();
+    }
+
+    init();
+
+    // Restore current question if available
+    for(let i=0;i<quizData.length;i++) {
+      if (userAnswers[i]===null) { current=i; break; }
+    }
+  </script>
+</body>
+</html>
